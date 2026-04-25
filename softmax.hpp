@@ -130,16 +130,19 @@ template<
 
                 // Copy of the inputs after searching for the maximum
                 IStream tmp;
-// This buffer needs to hold one copy per group of elements
-#pragma HLS stream variable=tmp depth=NumGroups
+// Must hold NumGroups + D entries, where D is the HLS pipeline depth from tmp.write to max_buffer.write.
+// If not, we get deadlocks. This bug only manifest itself with aggressive folding.
+// NOTE: Difficult to know what the value of D is as it appears this is up to the HLS backend.
+//       2*NumGroups+16 gives generous headroom. 
+#pragma HLS stream variable=tmp depth=2*NumGroups+16
 // Implement this FIFO buffer in distributed memory using shift register lookup
 // tables
 #pragma HLS BIND_STORAGE variable=tmp type=FIFO impl=SRL
 
                 // Copy of the mask values after searching for the maximum
                 hls::stream<decltype(maybe_mask(mask, 0))> _mask;
-// This buffer needs to hold one copy per group of elements
-#pragma HLS stream variable=_mask depth=NumGroups
+// Same sizing rationale as tmp above.
+#pragma HLS stream variable=_mask depth=2*NumGroups+16
 // Implement this FIFO buffer in distributed memory using shift register lookup
 // tables
 #pragma HLS BIND_STORAGE variable=_mask type=FIFO impl=SRL
@@ -224,8 +227,8 @@ template<
 
                 // Value buffer between the two loops
                 hls::stream<Value> value_buffer;
-// This buffer needs to hold one value pack per group of elements
-#pragma HLS stream variable=value_buffer depth=NumGroups
+// Same sizing rationale as tmp/_mask above
+#pragma HLS stream variable=value_buffer depth=2*NumGroups+16
 // Implement this FIFO buffer in distributed memory using shift register lookup
 // tables
 #pragma HLS BIND_STORAGE variable=value_buffer type=FIFO impl=SRL
